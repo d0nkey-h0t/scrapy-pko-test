@@ -1,0 +1,57 @@
+version: '3.8'
+
+
+services:
+  scrapy:
+#    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: ./fedresurs_scraper/Dockerfile
+    container_name: scrapy_crawler
+    environment:
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-pko_db}
+      SPIDER_NAME: ${SPIDER_NAME:-fedresurs}
+    volumes:
+      - ./output:/app/output
+      - ./logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app_network
+
+  db:
+    restart: unless-stopped
+    image: postgres:15-alpine
+    container_name: scrapy_db
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-pko_db}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: >
+        pg_isready
+        -U "$$POSTGRES_USER"
+        -d "$$POSTGRES_DB"
+        -h localhost
+        -p 5432
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app_network
+
+volumes:
+  db_data:
+
+networks:
+  app_network:
+    driver: bridge
